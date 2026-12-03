@@ -187,7 +187,13 @@ export function ClientView({ id }: { id: string }) {
                         rel="noopener noreferrer"
                         aria-label={`Video for ${ex.name}`}
                       />
-                      <span>{ex.name}</span>
+                      {ex.video ? (
+                        <a className="name-link" href={ex.video} target="_blank" rel="noopener noreferrer">
+                          {ex.name}
+                        </a>
+                      ) : (
+                        <span>{ex.name}</span>
+                      )}
                     </div>
                     {ex.sets && <div className="sets-text">{ex.sets}</div>}
                     {ex.cue && <div className="cue">{ex.cue}</div>}

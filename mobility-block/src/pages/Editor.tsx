@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
-import { makeDay, makeExercise, uid, videoUrl } from "../lib/exercises";
+import { makeDay, makeExercise, uid } from "../lib/exercises";
 import { linkProps, navigate } from "../lib/router";
 import type { Day, Exercise, Plan, PlanDraft } from "../lib/types";
 import { Icon } from "../components/Icon";
@@ -378,6 +378,21 @@ export function Editor({ id }: { id: string }) {
   );
 }
 
+/** Accepts "youtu.be/abc" or a full link. Returns "" for empty, null when it isn't a usable http(s) link. */
+function normalizeUrl(raw: string): string | null {
+  const t = raw.trim();
+  if (!t) return "";
+  const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(t) ? t : `https://${t}`;
+  try {
+    const u = new URL(withScheme);
+    if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+    if (!u.hostname.includes(".")) return null;
+    return u.toString();
+  } catch {
+    return null;
+  }
+}
+
 function ExerciseCard({
   ex,
   index,
@@ -393,20 +408,35 @@ function ExerciseCard({
   onMove: (dir: -1 | 1) => void;
   onRemove: () => void;
 }) {
-  const [showVideo, setShowVideo] = useState(!!ex.video);
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState("");
+  const [bad, setBad] = useState(false);
+
+  const startEdit = () => {
+    setText(ex.video);
+    setBad(false);
+    setEditing(true);
+  };
+  const commit = () => {
+    const url = normalizeUrl(text);
+    if (url === null) {
+      setBad(true);
+      return;
+    }
+    if (url !== ex.video) onChange((x) => ({ ...x, video: url }));
+    setEditing(false);
+  };
+
   return (
     <li className="ex-card">
       <span className="ex-num">{String(index + 1).padStart(2, "0")}</span>
       <div className="ex-body">
         <div className="ex-name-row">
-          <a
-            className="yt"
-            href={videoUrl(ex)}
-            target="_blank"
-            rel="noreferrer"
-            title={ex.video ? "Open video" : "Open YouTube search"}
-            aria-label="Video"
-          />
+          {ex.video ? (
+            <a className="yt" href={ex.video} target="_blank" rel="noreferrer" title="Open video" aria-label="Open video" />
+          ) : (
+            <button className="yt" onClick={startEdit} title="Add a video link" aria-label="Add a video link" />
+          )}
           <input
             className="ex-name"
             value={ex.name}
@@ -430,19 +460,54 @@ function ExerciseCard({
           placeholder="Cue, load or tempo, e.g. 5-10lbs. Slow on the way down"
           aria-label="Coaching cue"
         />
-        {showVideo ? (
-          <input
-            className="ex-video"
-            value={ex.video}
-            onChange={(e) => onChange((x) => ({ ...x, video: e.target.value }))}
-            placeholder="Paste a video link (YouTube, Instagram, Drive…)"
-            aria-label="Video link"
-            type="url"
-            autoFocus={!ex.video}
-          />
+        {editing ? (
+          <div className="ex-video-edit">
+            <input
+              className="ex-video"
+              value={text}
+              onChange={(e) => {
+                setText(e.target.value);
+                setBad(false);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  commit();
+                } else if (e.key === "Escape") {
+                  setEditing(false);
+                }
+              }}
+              onBlur={() => {
+                if (normalizeUrl(text) !== null) commit();
+                else setEditing(false);
+              }}
+              placeholder="Paste a YouTube link and press Enter"
+              aria-label="Video link"
+              inputMode="url"
+              autoCapitalize="off"
+              autoCorrect="off"
+              spellCheck={false}
+              autoFocus
+            />
+            <span className={`ex-video-hint ${bad ? "is-bad" : ""}`}>
+              {bad ? "That doesn’t look like a link" : "Enter to save · Esc to cancel · empty removes it"}
+            </span>
+          </div>
+        ) : ex.video ? (
+          <div className="ex-video-row">
+            <a className="ex-video-link" href={ex.video} target="_blank" rel="noreferrer">
+              <Icon name="link" size={13} /> {ex.name || "Video"}
+            </a>
+            <button className="link-btn" onClick={startEdit}>
+              Change
+            </button>
+            <button className="link-btn" onClick={() => onChange((x) => ({ ...x, video: "" }))}>
+              Remove
+            </button>
+          </div>
         ) : (
-          <button className="link-btn ex-video-btn" onClick={() => setShowVideo(true)}>
-            <Icon name="link" size={13} /> Add your own video
+          <button className="link-btn ex-video-btn" onClick={startEdit}>
+            <Icon name="link" size={13} /> Add video link
           </button>
         )}
       </div>
