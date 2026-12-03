@@ -75,7 +75,7 @@ export function ClientView({ id }: { id: string }) {
   const day = plan.days[Math.min(active, plan.days.length - 1)];
   const dayDone = day ? day.exercises.filter((e) => done.has(e.id)).length : 0;
   const footer = [plan.eyebrow, plan.phase].filter(Boolean).join(" · ");
-  const footer2 = [plan.title, plan.dateRange].filter(Boolean).join(" · ");
+  const footer2 = plan.title;
 
   return (
     <main className="client">
@@ -93,7 +93,6 @@ export function ClientView({ id }: { id: string }) {
         <h1>{plan.title || "Training plan"}</h1>
         <div className="pills">
           {plan.phase && <span className="pill is-on">{plan.phase}</span>}
-          {plan.dateRange && <span className="pill">{plan.dateRange}</span>}
           <span className="pill">
             {plan.days.length} {plan.days.length === 1 ? "day" : "days"}
           </span>

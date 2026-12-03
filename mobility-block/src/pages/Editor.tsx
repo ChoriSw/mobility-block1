@@ -40,7 +40,7 @@ export function Editor({ id }: { id: string }) {
           notes: p.notes,
           eyebrow: p.eyebrow,
           phase: p.phase,
-          dateRange: p.dateRange,
+          dateRange: "",
           days: p.days,
         });
       })
@@ -252,14 +252,6 @@ export function Editor({ id }: { id: string }) {
             placeholder="Phase, e.g. Tier 1.0 - Mobility"
             aria-label="Phase"
             size={Math.max(draft.phase.length, 12)}
-          />
-          <input
-            className="pill"
-            value={draft.dateRange}
-            onChange={(e) => change((d) => ({ ...d, dateRange: e.target.value }))}
-            placeholder="Dates, e.g. Nov 9 - Nov 15"
-            aria-label="Dates"
-            size={Math.max(draft.dateRange.length, 12)}
           />
           <span className="pill is-static">
             {days.length} {days.length === 1 ? "day" : "days"}

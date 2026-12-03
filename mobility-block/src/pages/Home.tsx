@@ -16,16 +16,6 @@ function timeAgo(iso: string) {
   return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
-/** "Dec 7 - Dec 13": the coming Monday to Sunday, as a sensible default for a weekly plan. */
-function nextWeekRange() {
-  const d = new Date();
-  d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7));
-  const end = new Date(d);
-  end.setDate(d.getDate() + 6);
-  const f = (x: Date) => x.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-  return `${f(d)} - ${f(end)}`;
-}
-
 export function Brand() {
   return (
     <a className="brand" {...linkProps("/")}>
@@ -189,7 +179,6 @@ export function Home() {
                   </div>
                   <span className="row-days">
                     {p.phase && <em className="is-on">{p.phase}</em>}
-                    {p.dateRange && <em>{p.dateRange}</em>}
                     {p.dayNames.map((d, j) => (
                       <em key={j}>{d || `Day ${j + 1}`}</em>
                     ))}
@@ -300,7 +289,7 @@ function NewPlanDialog({ onClose }: { onClose: () => void }) {
         title: title.trim() || (t.id === "blank" ? "" : t.name),
         eyebrow: "",
         phase: t.phase,
-        dateRange: nextWeekRange(),
+        dateRange: "",
         notes: "",
         days: t.days(),
       });
