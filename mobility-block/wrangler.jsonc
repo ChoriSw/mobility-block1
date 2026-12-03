@@ -15,7 +15,7 @@
       "binding": "DB",
       "database_name": "mobility-block",
       // Replace with the id printed by: npx wrangler d1 create mobility-block
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "5dde3fc8-ff7a-48bd-98f8-b8c268764f09",
       "migrations_dir": "migrations"
     }
   ]
