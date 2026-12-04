@@ -20,22 +20,22 @@ export function ClientView({ id }: { id: string }) {
       .then((p) => {
         setPlan(p);
         setDone(new Set(p.done));
-        // Open on the first day that still has something left to do.
         const firstOpen = p.days.findIndex((d) => d.exercises.some((e) => !p.done.includes(e.id)));
         setActive(firstOpen === -1 ? 0 : firstOpen);
         document.title = `${p.title || "Training plan"}${p.clientName ? ` · ${p.clientName}` : ""}`;
-        // Count the visit for the coach's stats. The coach's own previews aren't counted.
         if (!p.canEdit) api.view(id, visitorId()).catch(() => {});
       })
       .catch((e) => setError(e.message));
   }, [id]);
 
-  const sync = (next: Set<string>) => {
+  const sync = (next: Set<string>, removedIds: string[] = []) => {
     setDone(next);
+    // Coach preview: never write the client's progress.
+    if (plan?.canEdit) return;
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       api
-        .progress(id, [...next])
+        .progress(id, [...next], removedIds)
         .then(() => setSyncError(false))
         .catch(() => setSyncError(true));
     }, 400);
@@ -43,9 +43,14 @@ export function ClientView({ id }: { id: string }) {
 
   const toggle = (exId: string) => {
     const next = new Set(done);
-    if (next.has(exId)) next.delete(exId);
-    else next.add(exId);
-    sync(next);
+    const removedIds: string[] = [];
+    if (next.has(exId)) {
+      next.delete(exId);
+      removedIds.push(exId);
+    } else {
+      next.add(exId);
+    }
+    sync(next, removedIds);
   };
 
   if (error) {
@@ -75,13 +80,13 @@ export function ClientView({ id }: { id: string }) {
   const day = plan.days[Math.min(active, plan.days.length - 1)];
   const dayDone = day ? day.exercises.filter((e) => done.has(e.id)).length : 0;
   const footer = [plan.eyebrow, plan.phase].filter(Boolean).join(" · ");
-  const footer2 = plan.title;
+  const footer2 = [plan.title, plan.dateRange].filter(Boolean).join(" · ");
 
   return (
     <main className="client">
       {plan.canEdit && (
         <div className="coach-bar">
-          <span>You’re seeing what your client sees.</span>
+          <span>You’re seeing what your client sees. Ticks here aren’t saved.</span>
           <a {...linkProps(`/plan/${plan.id}`)}>
             <Icon name="edit" size={14} /> Edit plan
           </a>
@@ -93,6 +98,7 @@ export function ClientView({ id }: { id: string }) {
         <h1>{plan.title || "Training plan"}</h1>
         <div className="pills">
           {plan.phase && <span className="pill is-on">{plan.phase}</span>}
+          {plan.dateRange && <span className="pill">{plan.dateRange}</span>}
           <span className="pill">
             {plan.days.length} {plan.days.length === 1 ? "day" : "days"}
           </span>
@@ -114,7 +120,7 @@ export function ClientView({ id }: { id: string }) {
         <button
           className="btn-quiet"
           onClick={() => {
-            if (confirm("Uncheck everything this week?")) sync(new Set());
+            if (confirm("Uncheck everything this week?")) sync(new Set(), [...done]);
           }}
           disabled={done.size === 0}
         >
@@ -187,13 +193,7 @@ export function ClientView({ id }: { id: string }) {
                         rel="noopener noreferrer"
                         aria-label={`Video for ${ex.name}`}
                       />
-                      {ex.video ? (
-                        <a className="name-link" href={ex.video} target="_blank" rel="noopener noreferrer">
-                          {ex.name}
-                        </a>
-                      ) : (
-                        <span>{ex.name}</span>
-                      )}
+                      <span>{ex.name}</span>
                     </div>
                     {ex.sets && <div className="sets-text">{ex.sets}</div>}
                     {ex.cue && <div className="cue">{ex.cue}</div>}
