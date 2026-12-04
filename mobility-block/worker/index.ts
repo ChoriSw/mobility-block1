@@ -331,43 +331,37 @@ app.put("/plans/:id/progress", async (c) => {
   return c.json({ done: parse<string[]>(row.done, []) });
 });
 
-// The client page reports that it was opened. The coach's own previews aren't counted,
-// and reopening within 30 minutes from the same browser counts once.
-app.post("/plans/:id/view", async (c) => {
+// The client page ticks movements off. Anyone holding the share link can do this,
+// which is the point: the link is the client's access. The coach's own previews
+// never write, so previewing a plan cannot pollute the client's progress.
+app.put("/plans/:id/progress", async (c) => {
   const id = c.req.param("id");
-  const row = await c.env.DB.prepare("SELECT id, coach_key_hash FROM plans WHERE id = ?1 LIMIT 1")
+  const input = obj(await c.req.json().catch(() => ({})));
+
+  const row = await c.env.DB.prepare("SELECT done, coach_key_hash FROM plans WHERE id = ?1 LIMIT 1")
     .bind(id)
-    .first<{ id: string; coach_key_hash: string }>();
+    .first<{ done: string; coach_key_hash: string }>();
   if (!row) return c.json({ error: "Plan not found" }, 404);
+
   const a = await access(c.req.raw, c.env);
   const isCoach = a.passwordMode ? a.owner : a.hash === row.coach_key_hash;
-  if (isCoach) return c.json({ counted: false });
+  if (isCoach) return c.json({ done: parse<string[]>(row.done, []) });
 
-  const input = obj(await c.req.json().catch(() => ({})));
-  const visitorId = /^[a-z0-9]{8,40}$/.test(str(input.visitor, 40)) ? str(input.visitor, 40) : "";
-  if (visitorId) {
-    const recent = await c.env.DB.prepare(
-      "SELECT id FROM plan_views WHERE plan_id = ?1 AND visitor_id = ?2 AND viewed_at > ?3 LIMIT 1",
-    )
-      .bind(id, visitorId, new Date(Date.now() - 30 * 60 * 1000).toISOString())
-      .first();
-    if (recent) return c.json({ counted: false });
-  }
+  // Merge instead of replace: keep what is already stored, add what this device
+  // ticked, and drop only what this device explicitly unticked. Two devices no
+  // longer overwrite each other.
+  const incoming = cleanDone(input.done);
+  const removed = new Set(cleanDone(input.removed));
+  const next = [...new Set([...parse<string[]>(row.done, []), ...incoming])].filter(
+    (x) => !removed.has(x),
+  );
 
-  const cf = (c.req.raw as unknown as { cf?: { country?: string } }).cf;
-  await c.env.DB.prepare(
-    "INSERT INTO plan_views (plan_id, visitor_id, device, country, viewed_at) VALUES (?1, ?2, ?3, ?4, ?5)",
-  )
-    .bind(
-      id,
-      visitorId,
-      deviceOf(c.req.header("user-agent") ?? ""),
-      countryName(cf?.country).slice(0, 80),
-      new Date().toISOString(),
-    )
-    .run();
-  return c.json({ counted: true });
+  const updated = await c.env.DB.prepare("UPDATE plans SET done = ?1 WHERE id = ?2 RETURNING done")
+    .bind(JSON.stringify(next), id)
+    .first<{ done: string }>();
+  return c.json({ done: parse<string[]>(updated!.done, []) });
 });
+
 
 // Visit stats for one plan. Coach only.
 app.get("/plans/:id/stats", async (c) => {
