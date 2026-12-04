@@ -27,10 +27,10 @@ export const api = {
     request<Plan>("/plans", { method: "POST", body: JSON.stringify(draft) }),
   update: (id: string, draft: PlanDraft) =>
     request<Plan>(`/plans/${id}`, { method: "PUT", body: JSON.stringify(draft), keepalive: true }),
-  progress: (id: string, done: string[]) =>
+  progress: (id: string, done: string[], removed: string[] = []) =>
     request<{ done: string[] }>(`/plans/${id}/progress`, {
       method: "PUT",
-      body: JSON.stringify({ done }),
+      body: JSON.stringify({ done, removed }),
       keepalive: true,
     }),
   view: (id: string, visitor: string) =>
