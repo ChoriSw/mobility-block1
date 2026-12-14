@@ -214,6 +214,27 @@ function countryName(code: unknown) {
     return code;
   }
 }
+async function logLogin(env: Env, req: Request, ok: boolean) {
+  const cf = (req as any).cf ?? {};
+  const ua = req.headers.get("user-agent") ?? "";
+  try {
+    await env.DB.prepare(
+      "INSERT INTO login_events (ip, country, device, user_agent, ok, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+    )
+      .bind(
+        req.headers.get("cf-connecting-ip") ?? "",
+        countryName(cf.country),
+        deviceOf(ua),
+        ua.slice(0, 200),
+        ok ? 1 : 0,
+        new Date().toISOString(),
+      )
+      .run();
+  } catch {
+    // Logging must never block a sign-in.
+  }
+}
+
 
 // ---------- routes ----------
 
@@ -231,13 +252,30 @@ app.post("/login", async (c) => {
     createHash("sha256").update(password).digest("hex"),
     createHash("sha256").update(c.env.COACH_PASSWORD ?? "").digest("hex"),
   );
+  
   if (!ok) {
+    await logLogin(c.env, c.req.raw, false);
     // Slow down guessing.
     await new Promise((r) => setTimeout(r, 800));
     return c.json({ error: "Wrong password" }, 401);
   }
+  await logLogin(c.env, c.req.raw, true);
   return c.json({ key: token });
+
+  });
+
+app.get("/logins", async (c) => {
+  const a = await access(c.req.raw, c.env);
+  if (!a.owner) {
+    const d = denied(a);
+    return c.json({ error: d.error }, d.status);
+  }
+  const { results } = await c.env.DB.prepare(
+    "SELECT ip, country, device, ok, created_at FROM login_events ORDER BY created_at DESC LIMIT 20",
+  ).all<{ ip: string; country: string; device: string; ok: number; created_at: string }>();
+  return c.json(results);
 });
+
 
 app.get("/plans", async (c) => {
   const a = await access(c.req.raw, c.env);
