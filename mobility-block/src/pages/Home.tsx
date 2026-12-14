@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api } from "../lib/api";
+import { api, type LoginEvent } from "../lib/api";
 import { clearCoachKey, deviceLink, setCoachKey } from "../lib/coachKey";
 import { TEMPLATES } from "../lib/exercises";
 import { linkProps, navigate } from "../lib/router";
@@ -14,6 +14,16 @@ function timeAgo(iso: string) {
   if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
   if (s < 86400 * 7) return `${Math.floor(s / 86400)} d ago`;
   return new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+function signInLabel(e: LoginEvent) {
+  const when = new Date(e.created_at).toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  return [when, e.country, e.device].filter(Boolean).join(" · ");
 }
 
 export function Brand() {
@@ -36,6 +46,7 @@ export function Home() {
   const [owner, setOwner] = useState<boolean | null>(null);
   const [passwordMode, setPasswordMode] = useState(false);
   const [statsFor, setStatsFor] = useState<PlanSummary | null>(null);
+  const [lastLogin, setLastLogin] = useState<LoginEvent | null>(null);
 
   const load = () =>
     api
@@ -49,7 +60,13 @@ export function Home() {
       .then(({ owner, passwordMode }) => {
         setPasswordMode(passwordMode);
         setOwner(owner);
-        if (owner) load();
+        if (owner) {
+          load();
+          api
+            .logins()
+            .then((rows) => setLastLogin(rows.find((r) => r.ok) ?? null))
+            .catch(() => {});
+        }
       })
       .catch((e) => {
         setOwner(true);
@@ -78,6 +95,7 @@ export function Home() {
     setError("");
     setStatsFor(null);
     setCreating(false);
+    setLastLogin(null);
     setOwner(false);
     toast("Signed out");
   };
@@ -185,12 +203,6 @@ export function Home() {
                   </span>
                 </a>
                 <span className="row-meta">
-                  <span className="row-progress" title="Ticked off by the client">
-                    <i>
-                      <u style={{ transform: `scaleX(${p.exerciseCount ? p.doneCount / p.exerciseCount : 0})` }} />
-                    </i>
-                    {p.doneCount}/{p.exerciseCount} done
-                  </span>
                   <button
                     className="row-views"
                     title="Visits to the client page (only you can see this)"
@@ -245,7 +257,9 @@ export function Home() {
       <footer className="foot">
         <span>
           {passwordMode
-            ? "You’re signed in as the coach on this browser."
+            ? lastLogin
+              ? `Last sign-in: ${signInLabel(lastLogin)}`
+              : "You’re signed in as the coach on this browser."
             : "Plans are saved to this browser’s private coach key."}
         </span>
         <button
