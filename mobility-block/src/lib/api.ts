@@ -17,10 +17,19 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+export type LoginEvent = {
+  ip: string;
+  country: string;
+  device: string;
+  ok: number;
+  created_at: string;
+};
+
 export const api = {
   me: () => request<{ owner: boolean; passwordMode: boolean }>("/me"),
   login: (password: string) =>
     request<{ key: string }>("/login", { method: "POST", body: JSON.stringify({ password }) }),
+  logins: () => request<LoginEvent[]>("/logins"),
   list: () => request<PlanSummary[]>("/plans"),
   get: (id: string) => request<Plan>(`/plans/${id}`),
   create: (draft: Partial<PlanDraft>) =>
