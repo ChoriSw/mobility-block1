@@ -121,7 +121,7 @@ export function ClientView({ id }: { id: string }) {
 
       {plan.notes && (
         <div className="note">
-          <b>From your coach</b>
+          <b>Notes</b>
           {plan.notes}
         </div>
       )}
