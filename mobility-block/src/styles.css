@@ -4241,3 +4241,110 @@ button.yt:hover {
   margin: 0;
 }
 
+/* ============================================================
+   WARM THEME — light, soft, terracotta accent
+   Σβήσε ΟΛΟ αυτό το block για επιστροφή στο σκούρο θέμα.
+   ============================================================ */
+
+:root {
+  --bg: #f6f4f1;
+  --bg-2: #efece7;
+  --card: #ffffff;
+  --card-2: #faf8f5;
+  --card-3: #f2eee8;
+  --card-hover: #ffffff;
+  --line: rgba(43, 43, 43, 0.10);
+  --line-2: rgba(43, 43, 43, 0.18);
+  --line-focus: rgba(181, 101, 74, 0.45);
+  --tx: #2b2b2b;
+  --tx-2: #5c5751;
+  --mut: #8a837c;
+  --pu: #b5654a;
+  --pu-hover: #c4755a;
+  --pu-soft: rgba(181, 101, 74, 0.10);
+  --pu-glow: rgba(181, 101, 74, 0.22);
+  --gr: #3f8f6b;
+  --gr-soft: rgba(63, 143, 107, 0.12);
+  --gr-glow: rgba(63, 143, 107, 0.22);
+  --bl: #4a7fa5;
+  --bl-soft: rgba(74, 127, 165, 0.10);
+  --red: #c0453f;
+  --red-soft: rgba(192, 69, 63, 0.10);
+  --yt: #d9433f;
+  color-scheme: light;
+}
+
+/* ατμοσφαιρικό φως: πολύ πιο απαλό σε ανοιχτό φόντο */
+body::before {
+  background:
+    radial-gradient(1100px 550px at 85% -5%, rgba(181, 101, 74, 0.07), transparent 70%),
+    radial-gradient(800px 500px at 15% 30%, rgba(74, 127, 165, 0.05), transparent 60%);
+}
+
+/* κύριο κουμπί: terracotta αντί για μωβ */
+.btn-ink,
+.btn-accent {
+  background: linear-gradient(135deg, #c4755a 0%, #a4553c 100%);
+  border-color: rgba(181, 101, 74, 0.35);
+  box-shadow: 0 2px 10px rgba(181, 101, 74, 0.22);
+}
+
+.btn-ink:hover,
+.btn-accent:hover {
+  background: linear-gradient(135deg, #cd8168 0%, #ad5c42 100%);
+  border-color: rgba(181, 101, 74, 0.5);
+  box-shadow: 0 4px 16px rgba(181, 101, 74, 0.3);
+}
+
+/* hero τίτλος */
+.hero h1 span {
+  background: linear-gradient(135deg, #c4755a 0%, #a4553c 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* note: ζεστό αντί για μπλε */
+.note {
+  background: rgba(181, 101, 74, 0.06);
+  border: 1px solid rgba(181, 101, 74, 0.16);
+  border-left: 3px solid var(--pu);
+  color: var(--tx-2);
+}
+
+/* ενεργό pill */
+.pill.is-on {
+  border-color: rgba(181, 101, 74, 0.35);
+  color: var(--pu);
+  background: var(--pu-soft);
+}
+
+/* sticky topbar σε ανοιχτό φόντο */
+.topbar-sticky {
+  background: rgba(246, 244, 241, 0.85);
+}
+
+/* κάρτες: απαλή σκιά αντί για σκληρό περίγραμμα */
+.row,
+.ex,
+.client-list .ex {
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
+}
+
+/* ενεργή μέρα: γεμάτο terracotta pill */
+.client-days button.is-on {
+  background: var(--pu);
+  border-color: var(--pu);
+  color: #fff;
+}
+
+/* checkbox */
+.chk {
+  border-color: var(--line-2);
+  background: var(--card);
+}
+
+.ex.done .chk {
+  background: var(--gr);
+  border-color: var(--gr);
+}
+
