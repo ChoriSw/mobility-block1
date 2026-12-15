@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { api } from "../lib/api";
 import { visitorId } from "../lib/coachKey";
 import { videoUrl } from "../lib/exercises";
@@ -25,6 +25,34 @@ function writeDone(key: string, done: Set<string>) {
   }
 }
 
+/** Turns "[label](https://url)" and bare https://url into real links. */
+function renderNotes(text: string): ReactNode[] {
+  const out: ReactNode[] = [];
+  const re = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<]+)/g;
+  let last = 0;
+  let m: RegExpExecArray | null;
+  let i = 0;
+  while ((m = re.exec(text)) !== null) {
+    if (m.index > last) out.push(text.slice(last, m.index));
+    const label = m[1] ?? m[3];
+    const url = m[2] ?? m[3];
+    out.push(
+      <a
+        key={i++}
+        className="note-link"
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        {label}
+      </a>,
+    );
+    last = re.lastIndex;
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return out;
+}
+
 export function ClientView({ id }: { id: string }) {
   const storageKey = `mb:done:${id}`;
   const [plan, setPlan] = useState<Plan | null>(null);
@@ -39,11 +67,9 @@ export function ClientView({ id }: { id: string }) {
       .get(id)
       .then((p) => {
         setPlan(p);
-        // Open on the first day that still has something left to do.
         const firstOpen = p.days.findIndex((d) => d.exercises.some((e) => !stored.has(e.id)));
         setActive(firstOpen === -1 ? 0 : firstOpen);
         document.title = `${p.title || "Training plan"}${p.clientName ? ` · ${p.clientName}` : ""}`;
-        // Count the visit for the coach's stats. The coach's own previews aren't counted.
         if (!p.canEdit) api.view(id, visitorId()).catch(() => {});
       })
       .catch((e) => setError(e.message));
@@ -122,7 +148,7 @@ export function ClientView({ id }: { id: string }) {
       {plan.notes && (
         <div className="note">
           <b>Notes</b>
-          {plan.notes}
+          {renderNotes(plan.notes)}
         </div>
       )}
 
@@ -209,7 +235,6 @@ export function ClientView({ id }: { id: string }) {
                         {ex.name}
                       </a>
                     </div>
-
                     {ex.sets && <div className="sets-text">{ex.sets}</div>}
                     {ex.cue && <div className="cue">{ex.cue}</div>}
                   </div>
