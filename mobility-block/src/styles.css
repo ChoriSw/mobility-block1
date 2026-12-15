@@ -4348,3 +4348,14 @@ body::before {
   border-color: var(--gr);
 }
 
+/* links μέσα στο Notes */
+.note-link {
+  color: var(--pu);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.note-link:hover {
+  color: var(--pu-hover);
+}
