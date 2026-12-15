@@ -180,9 +180,9 @@ async function access(req: Request, env: Env): Promise<Access> {
     return { hash, owner: !!hash && safeEqual(key, token), passwordMode: true };
   }
   if (!hash) return { hash, owner: false, passwordMode: false };
-  const first = await env.DB.prepare("SELECT coach_key_hash AS hash FROM plans ORDER BY created_at ASC LIMIT 1").first<{
-    hash: string;
-  }>();
+  const first = await env.DB.prepare(
+    "SELECT coach_key_hash AS hash FROM plans ORDER BY created_at ASC LIMIT 1",
+  ).first<{ hash: string }>();
   return { hash, owner: !first || first.hash === hash, passwordMode: false };
 }
 
@@ -214,6 +214,7 @@ function countryName(code: unknown) {
     return code;
   }
 }
+
 async function logLogin(env: Env, req: Request, ok: boolean) {
   const cf = (req as any).cf ?? {};
   const ua = req.headers.get("user-agent") ?? "";
@@ -235,7 +236,6 @@ async function logLogin(env: Env, req: Request, ok: boolean) {
   }
 }
 
-
 // ---------- routes ----------
 
 app.get("/me", async (c) => {
@@ -252,7 +252,6 @@ app.post("/login", async (c) => {
     createHash("sha256").update(password).digest("hex"),
     createHash("sha256").update(c.env.COACH_PASSWORD ?? "").digest("hex"),
   );
-  
   if (!ok) {
     await logLogin(c.env, c.req.raw, false);
     // Slow down guessing.
@@ -261,8 +260,7 @@ app.post("/login", async (c) => {
   }
   await logLogin(c.env, c.req.raw, true);
   return c.json({ key: token });
-
-  });
+});
 
 app.get("/logins", async (c) => {
   const a = await access(c.req.raw, c.env);
@@ -275,7 +273,6 @@ app.get("/logins", async (c) => {
   ).all<{ ip: string; country: string; device: string; ok: number; created_at: string }>();
   return c.json(results);
 });
-
 
 app.get("/plans", async (c) => {
   const a = await access(c.req.raw, c.env);
@@ -359,17 +356,6 @@ app.put("/plans/:id", async (c) => {
 });
 
 // The client page ticks movements off. Anyone holding the share link can do this,
-// which is the point: the link is the client's access.
-app.put("/plans/:id/progress", async (c) => {
-  const input = obj(await c.req.json().catch(() => ({})));
-  const row = await c.env.DB.prepare("UPDATE plans SET done = ?1 WHERE id = ?2 RETURNING done")
-    .bind(JSON.stringify(cleanDone(input.done)), c.req.param("id"))
-    .first<{ done: string }>();
-  if (!row) return c.json({ error: "Plan not found" }, 404);
-  return c.json({ done: parse<string[]>(row.done, []) });
-});
-
-// The client page ticks movements off. Anyone holding the share link can do this,
 // which is the point: the link is the client's access. The coach's own previews
 // never write, so previewing a plan cannot pollute the client's progress.
 app.put("/plans/:id/progress", async (c) => {
@@ -400,6 +386,44 @@ app.put("/plans/:id/progress", async (c) => {
   return c.json({ done: parse<string[]>(updated!.done, []) });
 });
 
+// The client page reports that it was opened. The coach's own previews aren't counted,
+// and reopening within 30 minutes from the same browser counts once.
+app.post("/plans/:id/view", async (c) => {
+  const id = c.req.param("id");
+  const row = await c.env.DB.prepare("SELECT id, coach_key_hash FROM plans WHERE id = ?1 LIMIT 1")
+    .bind(id)
+    .first<{ id: string; coach_key_hash: string }>();
+  if (!row) return c.json({ error: "Plan not found" }, 404);
+
+  const a = await access(c.req.raw, c.env);
+  const isCoach = a.passwordMode ? a.owner : a.hash === row.coach_key_hash;
+  if (isCoach) return c.json({ counted: false });
+
+  const input = obj(await c.req.json().catch(() => ({})));
+  const visitor = str(input.visitor, 64);
+  const ua = c.req.header("user-agent") ?? "";
+  const cf = (c.req.raw as any).cf ?? {};
+  const now = new Date();
+
+  // Reopening within 30 minutes from the same browser counts once.
+  if (visitor) {
+    const cutoff = new Date(now.getTime() - 30 * 60 * 1000).toISOString();
+    const recent = await c.env.DB.prepare(
+      "SELECT id FROM plan_views WHERE plan_id = ?1 AND visitor_id = ?2 AND viewed_at >= ?3 LIMIT 1",
+    )
+      .bind(id, visitor, cutoff)
+      .first();
+    if (recent) return c.json({ counted: false });
+  }
+
+  await c.env.DB.prepare(
+    "INSERT INTO plan_views (plan_id, visitor_id, device, country, viewed_at) VALUES (?1, ?2, ?3, ?4, ?5)",
+  )
+    .bind(id, visitor, deviceOf(ua), countryName(cf.country), now.toISOString())
+    .run();
+
+  return c.json({ counted: true });
+});
 
 // Visit stats for one plan. Coach only.
 app.get("/plans/:id/stats", async (c) => {
@@ -409,7 +433,9 @@ app.get("/plans/:id/stats", async (c) => {
     return c.json({ error: d.error }, d.status);
   }
   const id = c.req.param("id");
-  const plan = await c.env.DB.prepare("SELECT id FROM plans WHERE id = ?1 AND (?2 IS NULL OR coach_key_hash = ?2) LIMIT 1")
+  const plan = await c.env.DB.prepare(
+    "SELECT id FROM plans WHERE id = ?1 AND (?2 IS NULL OR coach_key_hash = ?2) LIMIT 1",
+  )
     .bind(id, scope(a))
     .first();
   if (!plan) return c.json({ error: "Plan not found" }, 404);
@@ -420,7 +446,12 @@ app.get("/plans/:id/stats", async (c) => {
      FROM plan_views WHERE plan_id = ?1`,
   )
     .bind(id)
-    .first<{ views: number; visitors: number; firstViewedAt: string | null; lastViewedAt: string | null }>();
+    .first<{
+      views: number;
+      visitors: number;
+      firstViewedAt: string | null;
+      lastViewedAt: string | null;
+    }>();
 
   // Daily counts for the last 14 days, by UTC day.
   const since = new Date();
@@ -456,7 +487,9 @@ app.post("/plans/:id/duplicate", async (c) => {
     const d = denied(a);
     return c.json({ error: d.error }, d.status);
   }
-  const src = await c.env.DB.prepare("SELECT * FROM plans WHERE id = ?1 AND (?2 IS NULL OR coach_key_hash = ?2) LIMIT 1")
+  const src = await c.env.DB.prepare(
+    "SELECT * FROM plans WHERE id = ?1 AND (?2 IS NULL OR coach_key_hash = ?2) LIMIT 1",
+  )
     .bind(c.req.param("id"), scope(a))
     .first<PlanRow>();
   if (!src) return c.json({ error: "Plan not found" }, 404);
@@ -465,7 +498,14 @@ app.post("/plans/:id/duplicate", async (c) => {
     `INSERT INTO plans (id, coach_key_hash, title, client_name, notes, body, done, created_at, updated_at)
      VALUES (?1, ?2, ?3, '', ?4, ?5, '[]', ?6, ?6) RETURNING *`,
   )
-    .bind(newId(), a.hash, src.title ? `${src.title} (copy)`.slice(0, 120) : "", src.notes, src.body, now)
+    .bind(
+      newId(),
+      a.hash,
+      src.title ? `${src.title} (copy)`.slice(0, 120) : "",
+      src.notes,
+      src.body,
+      now,
+    )
     .first<PlanRow>();
   return c.json(toPublic(row!, true), 201);
 });
